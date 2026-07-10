@@ -1,5 +1,29 @@
 [[source]]
-path = "/var/log/nginx/access.log"
+path = "/home/site/logs/nginx/access.log"
+format = "nginx-combined"
+
+[[source]]
+path = "/home/site/logs/nginx/access.log"
+format = "nginx-combined"
+
+[[source]]
+path = "/home/site/logs/nginx/access.log"
+format = "nginx-combined"
+
+[[source]]
+path = "/home/site/logs/nginx/access.log"
+format = "nginx-combined"
+
+[[source]]
+path = "/home/site/logs/nginx/access.log"
+format = "nginx-combined"
+
+[[source]]
+path = "/home/site/logs/nginx/access.log"
+format = "nginx-combined"
+
+[[source]]
+path = "/home/site/logs/nginx/access.log"
 format = "nginx-combined"
 
 # [[source]]
