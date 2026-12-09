@@ -89,7 +89,6 @@ function renderStats() {
 function renderTopCountries() {
   const top = [...stats.countries].sort((a, b) => b[1] - a[1]).slice(0, TOP_COUNTRIES);
   const max = top.length ? top[0][1] : 1;
-  $("top-section").hidden = top.length === 0;
   $("top-list").replaceChildren(
     ...top.map(([code, count]) => {
       const row = document.createElement("li");
