@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://sharmadhiraj.github.io/hitatlas/sitemap.xml
+Sitemap: https://hitatlas.sharmadhiraj.com/sitemap.xml
