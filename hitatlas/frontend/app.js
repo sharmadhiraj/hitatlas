@@ -45,7 +45,6 @@ async function drawMap() {
 }
 
 const stats = { hits: 0, visitors: new Set(), countries: new Map() };
-const startedAt = performance.now();
 
 function flag(code) {
   if (!/^[A-Z]{2}$/.test(code || "")) return "🌐";
@@ -64,13 +63,6 @@ function formatPlace(hit) {
   return [hit.city, hit.country].filter(Boolean).join(", ") || "Unknown location";
 }
 
-function formatDuration(ms) {
-  const s = Math.floor(ms / 1000);
-  if (s >= 3600) return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
-  if (s >= 60) return `${Math.floor(s / 60)}m ${s % 60}s`;
-  return `${s}s`;
-}
-
 function formatAgo(ms) {
   const s = Math.floor(ms / 1000);
   if (s < 5) return "now";
@@ -83,7 +75,6 @@ function renderStats() {
   $("stat-hits").textContent = stats.hits.toLocaleString();
   $("stat-visitors").textContent = stats.visitors.size.toLocaleString();
   $("stat-countries").textContent = stats.countries.size.toLocaleString();
-  $("uptime").textContent = `Live for ${formatDuration(performance.now() - startedAt)}`;
 }
 
 function renderTopCountries() {
