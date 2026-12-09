@@ -348,3 +348,14 @@ footer a:hover {
     transform: scale(2);
   }
 }
+
+.noscript {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 24px;
+  text-align: center;
+  color: var(--muted);
+}
