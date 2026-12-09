@@ -20,4 +20,4 @@
 
 ## Event format
 
-`/events` sends `data: {"id","lat","lng","city","country"}` per hit (plus `ip` with `--show-ip`).
+`/events` sends `data: {"id","lat","lng","city","country"}` per hit (plus `ip` with `--show-ip`), and one `event: history` on connect with the last 30 hits, each with an `age` in milliseconds.

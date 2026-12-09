@@ -1,20 +1,25 @@
+import collections
 import http.server
 import json
 import logging
 import queue
 import threading
+import time
 
 logger = logging.getLogger(__name__)
 
 KEEPALIVE_SECONDS = 15
+HISTORY_SIZE = 30
 
 _subscribers: list["queue.Queue[str]"] = []
+_history: collections.deque[tuple[float, dict[str, object]]] = collections.deque(maxlen=HISTORY_SIZE)
 _lock = threading.Lock()
 
 
 def broadcast(hit: dict[str, object]) -> None:
     payload = json.dumps(hit)
     with _lock:
+        _history.append((time.monotonic(), hit))
         for subscriber in _subscribers:
             try:
                 subscriber.put_nowait(payload)
@@ -49,7 +54,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         mailbox: "queue.Queue[str]" = queue.Queue(maxsize=100)
         with _lock:
             _subscribers.append(mailbox)
+            now = time.monotonic()
+            past = [{**hit, "age": int((now - at) * 1000)} for at, hit in _history]
         try:
+            self.wfile.write(f"event: history\ndata: {json.dumps(past)}\n\n".encode())
+            self.wfile.flush()
             while True:
                 try:
                     self.wfile.write(f"data: {mailbox.get(timeout=KEEPALIVE_SECONDS)}\n\n".encode())

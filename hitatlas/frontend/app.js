@@ -129,14 +129,14 @@ function pingMap(hit) {
   setTimeout(() => group.remove(), 2600);
 }
 
-function handleHit(hit) {
+function handleHit(hit, { replay = false, at = Date.now() } = {}) {
   stats.hits += 1;
   stats.visitors.add(hit.id || hit.ip);
   if (hit.country) stats.countries.set(hit.country, (stats.countries.get(hit.country) || 0) + 1);
   renderStats();
   renderTopCountries();
-  pingMap(hit);
-  addFeedItem(hit, Date.now());
+  if (!replay) pingMap(hit);
+  addFeedItem(hit, at);
 }
 
 function setStatus(label, state) {
@@ -144,11 +144,20 @@ function setStatus(label, state) {
   $("status").dataset.state = state;
 }
 
+let historyLoaded = false;
+
 function connect() {
   const source = new EventSource("events");
   source.onopen = () => setStatus("Live", "live");
   source.onerror = () => setStatus("Reconnecting", "down");
   source.onmessage = (event) => handleHit(JSON.parse(event.data));
+  source.addEventListener("history", (event) => {
+    if (historyLoaded) return;
+    historyLoaded = true;
+    for (const hit of JSON.parse(event.data)) {
+      handleHit(hit, { replay: true, at: Date.now() - hit.age });
+    }
+  });
 }
 
 drawMap();
