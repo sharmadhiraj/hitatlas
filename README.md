@@ -1,82 +1,57 @@
 # HitAtlas
 
-Tails your web server's access logs, resolves visitor IPs to a city, and shows them as live pings on a world map.
+Watch your website's visitors appear on a live world map. It tails your web server's access logs, finds each visitor's
+city, and streams it to a browser. No external APIs, no database, no tracking scripts.
 
-![HitAtlas demo](hitatlas_demo.gif)
+**[Live demo](https://sharmadhiraj.github.io/hitatlas/)** (fake visitors, runs entirely in your browser)
 
-**[Live demo](https://hitatlas.onrender.com)** (fake random hits, hosted free on Render, first load can take ~30-60s to
-wake up)
+## Quick start
 
-## How it works
+Needs Python 3.10+.
 
-- A Python backend tails Nginx/Apache/Caddy access logs, extracts visitor IPs, and looks up their city/country from a
-  local database (no external API calls).
-- Each hit is pushed to the browser in real time over Server-Sent Events.
-- A static frontend renders those hits as animated pings on a 2D world map.
+```
+git clone https://github.com/sharmadhiraj/hitatlas.git
+cd hitatlas
+pip install -r requirements.txt
+python3 main.py
+```
 
-| Path          | What it is                                          |
-|---------------|-----------------------------------------------------|
-| `main.py`     | Entry point, wires everything together              |
-| `config.py`   | Parses `config.toml`                                |
-| `tailer.py`   | Follows log files, extracts and filters IPs         |
-| `geo.py`      | IP → city/country/lat/lng lookup (MaxMind GeoLite2) |
-| `sse.py`      | Broadcasts hits to connected browsers over SSE      |
-| `demo.py`     | Generates fake random hits (`--demo` flag)          |
-| `config.toml` | Which log file(s) to watch, and their format        |
-| `frontend/`   | Static site: world map + live feed (no build step)  |
+Open http://127.0.0.1:8765/. That is the whole setup:
 
-## Setup
+- **Logs are found automatically** in the usual nginx, Apache and Caddy locations. Or pass them: `python3 main.py
+  /var/log/nginx/access.log "/home/*/logs/nginx/access.log"` (globs are re-scanned, so new sites are picked up).
+- **The IP location database is downloaded for you** on first run (free [DB-IP Lite](https://db-ip.com/db/lite.php),
+  no account or key). Prefer MaxMind? Put `GeoLite2-City.mmdb` next to `main.py`, or pass `--geoip path/to/file.mmdb`.
+- **No logs handy?** Open http://127.0.0.1:8765/?demo to preview with fake visitors.
 
-Requires Python 3.10+.
+Reading logs in `/var/log` usually needs `sudo` or membership of the `adm` group.
 
-1. **Install dependencies**
-   ```
-   python3 -m venv venv
-   source venv/bin/activate
-   pip install -r requirements.txt
-   ```
+## Options
 
-2. **Get a GeoIP database.** Create a free account at https://www.maxmind.com/en/geolite2/signup, generate a license
-   key, and download `GeoLite2-City.mmdb` into the project root (or point `HITATLAS_GEOIP_DB` at it).
+| Flag             | Default       | What it does                                                    |
+|------------------|---------------|-----------------------------------------------------------------|
+| `logs...`        | auto-detect   | Log files or globs to follow                                    |
+| `--host`         | `127.0.0.1`   | Address to listen on (use `0.0.0.0` to expose it directly)      |
+| `--port`         | `8765`        | Port to listen on                                               |
+| `--geoip`        | auto-download | Path to a `.mmdb` city database                                 |
+| `--regex`        | built-in      | Custom line pattern with a named group `(?P<ip>...)`            |
+| `--show-ip`      | off           | Show full visitor IPs in the browser (hidden by default)        |
 
-3. **Configure `config.toml`** with the log file(s) to watch:
-   ```toml
-   [[source]]
-   path = "/var/log/nginx/access.log"
-   format = "nginx-combined"
-   ```
-   Or auto-discover every vhost on a shared server:
-   ```toml
-   [[source]]
-   path_glob = "/home/*/logs/nginx/access.log"
-   format = "nginx-combined"
-   ```
-   Supported `format` values: `nginx-combined`, `apache-combined`, `caddy-json`, or `custom_regex` (with a `regex` key
-   using a named `ip` group).
+Nginx and Apache logs (common/combined) and Caddy JSON logs work out of the box. Visitor IPs are never sent to the
+browser or written to any log unless you pass `--show-ip`. The browser only receives an anonymous per-run visitor id,
+the city and the country.
 
-4. **Run it**
-   ```
-   python3 main.py
-   ```
-   Or try it without any log files or GeoIP database, with fake random hits:
-   ```
-   python3 main.py --demo
-   ```
-
-5. **Open the frontend.** `frontend/` is a plain static site. `main.py` serves it itself on the same port as `/events`,
-   so just open `http://<host>:8765/` (or put it behind a reverse proxy, see below).
-
-## Running as a systemd service
+## Run as a service
 
 ```ini
+# /etc/systemd/system/hitatlas.service
 [Unit]
-Description=HitAtlas backend
+Description=HitAtlas
 After=network.target
 
 [Service]
-Type=simple
-WorkingDirectory = /path/to/hitatlas
-ExecStart = /path/to/hitatlas/venv/bin/python3 /path/to/hitatlas/main.py
+WorkingDirectory=/path/to/hitatlas
+ExecStart=/usr/bin/python3 /path/to/hitatlas/main.py
 Restart=always
 RestartSec=3
 
@@ -85,15 +60,13 @@ WantedBy=multi-user.target
 ```
 
 ```
-systemctl daemon-reload
-systemctl enable --now hitatlas
-journalctl -u hitatlas -f
+sudo systemctl enable --now hitatlas
 ```
 
-## Reverse-proxying `/events`
+## Behind a reverse proxy
 
-The backend listens on `127.0.0.1:8765` by default (plain HTTP, deliberately not exposed to the internet directly).
-Point your reverse proxy at it, `proxy_buffering off` is required or the stream won't arrive in real time:
+`proxy_buffering off` is required or the live stream will not arrive in real time. If you serve it on a sub-path, the
+page connects to `events` relative to its own URL, so it just works.
 
 ```nginx
 location / {
@@ -105,6 +78,30 @@ location / {
 }
 ```
 
----
+## How it works
 
-Feedback, contributions, and questions are always welcome, feel free to open an issue or pull request.
+| File          | Role                                                  |
+|---------------|-------------------------------------------------------|
+| `main.py`     | CLI, wires tailing, lookup and streaming together     |
+| `tailer.py`   | Follows log files and extracts public visitor IPs     |
+| `geo.py`      | IP to city lookup and the database download           |
+| `sse.py`      | Static file server plus the `/events` live stream     |
+| `frontend/`   | Map, stats and feed (plain JS, no build step)         |
+
+The live demo is just `frontend/` published by a GitHub Actions workflow to GitHub Pages. It switches to fake visitors
+when there is no backend (any `github.io` host, `file://`, or `?demo`).
+
+## Development
+
+```
+python3 tests/test_hitatlas.py
+```
+
+## Credits
+
+IP geolocation by [DB-IP](https://db-ip.com) (CC BY 4.0) when the database is downloaded automatically. Map data from
+[Natural Earth](https://www.naturalearthdata.com) via [world-atlas](https://github.com/topojson/world-atlas).
+
+## License
+
+MIT. Feedback and pull requests are welcome.

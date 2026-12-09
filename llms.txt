@@ -1,0 +1,23 @@
+# HitAtlas
+
+> Live world map of your website's visitors. A small Python backend tails web server access logs (nginx, Apache, Caddy), looks up each visitor's city with a local IP database, and streams it to a browser over Server-Sent Events. No external APIs, no tracking scripts, no build step.
+
+## Run
+
+- `pip install -r requirements.txt && python3 main.py`, then open http://127.0.0.1:8765/
+- Log files are auto-detected, or pass them as arguments (globs allowed). The free DB-IP Lite city database downloads itself on first run; `--geoip` accepts any .mmdb (for example MaxMind GeoLite2-City).
+- Preview without logs: open `/?demo`. The GitHub Pages demo is `frontend/` in demo mode.
+- Flags: `--host`, `--port`, `--geoip`, `--regex`, `--show-ip`. Visitor IPs are not sent to the browser unless `--show-ip` is set.
+
+## Code
+
+- [main.py](main.py): CLI, dedupes IPs, geolocates and broadcasts hits
+- [tailer.py](tailer.py): follows log files, extracts public IPs (common log format, Caddy JSON, custom regex)
+- [geo.py](geo.py): .mmdb lookup and database download
+- [sse.py](sse.py): static file server and the `/events` stream (also `/health`)
+- [frontend/](frontend): plain JS with d3 for the map, `demo.js` generates fake visitors
+- [tests/test_hitatlas.py](tests/test_hitatlas.py): `python3 tests/test_hitatlas.py`
+
+## Event format
+
+`/events` sends `data: {"id","lat","lng","city","country"}` per hit (plus `ip` with `--show-ip`), and one `event: history` with the last 20 hits on connect.
