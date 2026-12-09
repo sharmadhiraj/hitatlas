@@ -149,9 +149,6 @@ function connect() {
   source.onopen = () => setStatus("Live", "live");
   source.onerror = () => setStatus("Reconnecting", "down");
   source.onmessage = (event) => handleHit(JSON.parse(event.data));
-  source.addEventListener("history", (event) => {
-    for (const hit of JSON.parse(event.data)) addFeedItem(hit, Date.now());
-  });
 }
 
 drawMap();
