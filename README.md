@@ -7,6 +7,12 @@ city, and streams it to a browser. No external APIs, no database, no tracking sc
 
 **[Live demo](https://sharmadhiraj.github.io/hitatlas/)** (fake visitors, runs entirely in your browser)
 
+## Why HitAtlas
+
+Most visitor maps need a tracking script on every page, a hosted account, or a full analytics stack. HitAtlas needs
+none of that: it reads the logs your server already writes, so it works for any site, sees every request, and your
+visitors' data never leaves your machine.
+
 ## Quick start
 
 Needs Python 3.10+.
