@@ -1,181 +1,171 @@
 const REF_WIDTH = 960;
 const PADDING = 20;
-const ANTARCTICA_MAX_LAT = -60;
-const ANTIMERIDIAN_SLIVER_MAX_POINTS = 50;
+const MAX_FEED_ITEMS = 40;
+const TOP_COUNTRIES = 5;
+const LAND_URL = "https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/land-110m.json";
+
+const isDemo =
+  new URLSearchParams(location.search).has("demo") ||
+  location.protocol === "file:" ||
+  location.hostname.endsWith(".github.io");
+
+const $ = (id) => document.getElementById(id);
+const countryNames = new Intl.DisplayNames(["en"], { type: "region" });
 
 const svg = d3.select("#map-svg").attr("preserveAspectRatio", "xMidYMid meet");
 const landPath = svg.append("path").attr("class", "land");
-const pingsGroup = svg.append("g").attr("class", "pings");
-
+const pingLayer = svg.append("g");
 const scale = (REF_WIDTH - 2 * PADDING) / (2 * Math.PI);
 const projection = d3.geoEquirectangular().scale(scale);
-const pathGenerator = d3.geoPath(projection);
+const toPath = d3.geoPath(projection);
 
-function polygonMaxLat(polygon) {
-  let maxLat = -Infinity;
-  polygon.forEach((ring) => ring.forEach(([, lat]) => {
-    if (lat > maxLat) maxLat = lat;
-  }));
-  return maxLat;
+function isLargeLandmass(polygon) {
+  const lats = polygon.flatMap((ring) => ring.map(([, lat]) => lat));
+  const lngs = polygon.flatMap((ring) => ring.map(([lng]) => lng));
+  const isAntarctica = Math.max(...lats) < -60;
+  const isAntimeridianSliver = Math.max(...lngs) >= 179.9 && lngs.length < 50;
+  return !isAntarctica && !isAntimeridianSliver;
 }
 
-function touchesAntimeridian(polygon) {
-  return polygon.some((ring) => ring.some(([lng]) => lng <= -179.9 || lng >= 179.9));
+async function drawMap() {
+  try {
+    const topology = await d3.json(LAND_URL);
+    const land = topojson.feature(topology, topology.objects.land).features[0];
+    land.geometry.coordinates = land.geometry.coordinates.filter(isLargeLandmass);
+
+    const [[, minLat], [, maxLat]] = d3.geoBounds(land);
+    const top = -(maxLat * Math.PI) / 180;
+    const bottom = -(minLat * Math.PI) / 180;
+    projection.translate([REF_WIDTH / 2, PADDING - top * scale]);
+    svg.attr("viewBox", `0 0 ${REF_WIDTH} ${(bottom - top) * scale + 2 * PADDING}`);
+    landPath.attr("d", toPath(land));
+  } catch {
+    $("map-error").hidden = false;
+  }
 }
 
-function polygonPointCount(polygon) {
-  let count = 0;
-  polygon.forEach((ring) => { count += ring.length; });
-  return count;
+const stats = { hits: 0, visitors: new Set(), countries: new Map() };
+const startedAt = performance.now();
+
+function flag(code) {
+  if (!/^[A-Z]{2}$/.test(code || "")) return "🌐";
+  return String.fromCodePoint(...[...code].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65));
 }
 
-d3.json("https://cdn.jsdelivr.net/npm/world-atlas@2/land-110m.json").then((topology) => {
-  const landFeature = topojson.feature(topology, topology.objects.land).features[0];
-  landFeature.geometry.coordinates = landFeature.geometry.coordinates.filter((polygon) => {
-    if (polygonMaxLat(polygon) < ANTARCTICA_MAX_LAT) return false;
-    if (touchesAntimeridian(polygon) && polygonPointCount(polygon) < ANTIMERIDIAN_SLIVER_MAX_POINTS) {
-      return false;
-    }
-    return true;
-  });
-
-  const [[, minLat], [, maxLat]] = d3.geoBounds(landFeature);
-  const toRad = (deg) => (deg * Math.PI) / 180;
-  const topYRaw = -toRad(maxLat);
-  const bottomYRaw = -toRad(minLat);
-  const translateY = PADDING - topYRaw * scale;
-  const refHeight = (bottomYRaw - topYRaw) * scale + 2 * PADDING;
-
-  projection.translate([REF_WIDTH / 2, translateY]);
-  svg.attr("viewBox", `0 0 ${REF_WIDTH} ${refHeight}`);
-  landPath.attr("d", pathGenerator(landFeature));
-});
-
-const statusDot = document.getElementById("status-dot");
-const statsSummaryEl = document.getElementById("stats-summary");
-const statsTimeEl = document.getElementById("stats-time");
-const feedPanel = document.querySelector(".feed");
-const feedHeader = document.querySelector(".feed h2");
-const feedList = document.getElementById("feed-list");
-
-let hitCount = 0;
-const uniqueIps = new Set();
-const uniqueCountries = new Set();
-const startTime = performance.now();
+function countryName(code) {
+  try {
+    return countryNames.of(code);
+  } catch {
+    return code;
+  }
+}
 
 function formatPlace(hit) {
-  const parts = [hit.city, hit.country].filter(Boolean);
-  return parts.length ? parts.join(", ") : "Unknown location";
+  return [hit.city, hit.country].filter(Boolean).join(", ") || "Unknown location";
 }
 
 function formatDuration(ms) {
-  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
-  const h = Math.floor(totalSeconds / 3600);
-  const m = Math.floor((totalSeconds % 3600) / 60);
-  const s = totalSeconds % 60;
-  if (h > 0) return `${h}h ${m}m`;
-  if (m > 0) return `${m}m ${s}s`;
+  const s = Math.floor(ms / 1000);
+  if (s >= 3600) return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
+  if (s >= 60) return `${Math.floor(s / 60)}m ${s % 60}s`;
   return `${s}s`;
 }
 
-function updateStats() {
-  const hits = `${hitCount} hit${hitCount === 1 ? "" : "s"}`;
-  const users = `${uniqueIps.size} user${uniqueIps.size === 1 ? "" : "s"}`;
-  const countries =
-    uniqueCountries.size === 1 ? "1 country" : `${uniqueCountries.size} countries`;
-  statsSummaryEl.textContent = `${hits} · ${users} · ${countries}`;
-  statsTimeEl.textContent = `Live for ${formatDuration(performance.now() - startTime)}`;
+function formatAgo(ms) {
+  const s = Math.floor(ms / 1000);
+  if (s < 5) return "now";
+  if (s < 60) return `${s}s`;
+  if (s < 3600) return `${Math.floor(s / 60)}m`;
+  return `${Math.floor(s / 3600)}h`;
 }
 
-function addFeedItem(hit) {
-  const item = document.createElement("div");
-  item.className = "feed-item";
+function renderStats() {
+  $("stat-hits").textContent = stats.hits.toLocaleString();
+  $("stat-visitors").textContent = stats.visitors.size.toLocaleString();
+  $("stat-countries").textContent = stats.countries.size.toLocaleString();
+  $("uptime").textContent = `Live for ${formatDuration(performance.now() - startedAt)}`;
+}
 
-  const place = document.createElement("span");
-  place.className = "place";
-  place.textContent = formatPlace(hit);
+function renderTopCountries() {
+  const top = [...stats.countries].sort((a, b) => b[1] - a[1]).slice(0, TOP_COUNTRIES);
+  const max = top.length ? top[0][1] : 1;
+  $("top-section").hidden = top.length === 0;
+  $("top-list").replaceChildren(
+    ...top.map(([code, count]) => {
+      const row = document.createElement("li");
+      row.style.setProperty("--share", `${(count / max) * 100}%`);
+      row.innerHTML = "<span class='name'></span><span class='count'></span>";
+      row.firstChild.textContent = `${flag(code)} ${countryName(code)}`;
+      row.lastChild.textContent = count.toLocaleString();
+      return row;
+    }),
+  );
+}
 
-  const ip = document.createElement("span");
-  ip.className = "ip";
-  ip.textContent = hit.ip;
+function addFeedItem(hit, at) {
+  const item = document.createElement("li");
+  item.dataset.at = at;
+  item.innerHTML = "<span class='place'></span><span class='meta'></span><time></time>";
+  item.children[0].textContent = `${flag(hit.country)} ${formatPlace(hit)}`;
+  item.children[1].textContent = hit.ip || "";
+  item.children[2].textContent = formatAgo(Date.now() - at);
+  $("feed-list").prepend(item);
+  $("feed-empty").hidden = true;
+  while ($("feed-list").children.length > MAX_FEED_ITEMS) $("feed-list").lastChild.remove();
+}
 
-  item.appendChild(place);
-  item.appendChild(ip);
-  feedList.insertBefore(item, feedList.firstChild);
-
-  const itemHeight = item.getBoundingClientRect().height;
-  const availableHeight = feedPanel.clientHeight - feedHeader.offsetHeight;
-  const maxItems =
-    itemHeight > 0 ? Math.max(1, Math.floor(availableHeight / itemHeight)) : 10;
-
-  while (feedList.children.length > maxItems) {
-    feedList.removeChild(feedList.lastChild);
+function refreshFeedTimes() {
+  for (const item of $("feed-list").children) {
+    item.lastChild.textContent = formatAgo(Date.now() - Number(item.dataset.at));
   }
 }
 
 function pingMap(hit) {
-  const coords = projection([hit.lng, hit.lat]);
-  if (!coords) return;
-  const [x, y] = coords;
-
-  const circle = pingsGroup
-    .append("circle")
-    .attr("cx", x)
-    .attr("cy", y)
-    .attr("r", 0)
-    .attr("fill", "#f5f7fa");
-
-  circle.append("title").text(`${formatPlace(hit)}\n${hit.ip}`);
-
-  const start = performance.now();
-  const popDuration = 120;
-  const fadeDuration = 1400;
-  const maxRadius = 4;
-
-  function animate(now) {
-    const elapsed = now - start;
-    if (elapsed < popDuration) {
-      circle.attr("r", maxRadius * (elapsed / popDuration)).attr("fill-opacity", 1);
-    } else {
-      const t = Math.min((elapsed - popDuration) / fadeDuration, 1);
-      circle.attr("r", maxRadius).attr("fill-opacity", 1 - t);
-    }
-    if (elapsed < popDuration + fadeDuration) {
-      requestAnimationFrame(animate);
-    } else {
-      circle.remove();
-    }
-  }
-  requestAnimationFrame(animate);
+  const point = projection([hit.lng, hit.lat]);
+  if (!point) return;
+  const group = pingLayer.append("g").attr("transform", `translate(${point})`);
+  group.append("title").text(`${formatPlace(hit)}${hit.ip ? `\n${hit.ip}` : ""}`);
+  group.append("circle").attr("class", "ripple").attr("r", 4);
+  group.append("circle").attr("class", "dot").attr("r", 2.5);
+  setTimeout(() => group.remove(), 2600);
 }
 
-let eventSource = null;
+function handleHit(hit) {
+  stats.hits += 1;
+  stats.visitors.add(hit.id || hit.ip);
+  if (hit.country) stats.countries.set(hit.country, (stats.countries.get(hit.country) || 0) + 1);
+  renderStats();
+  renderTopCountries();
+  pingMap(hit);
+  addFeedItem(hit, Date.now());
+}
+
+function setStatus(label, state) {
+  $("status").textContent = label;
+  $("status").dataset.state = state;
+}
 
 function connect() {
-  if (eventSource) eventSource.close();
-
-  eventSource = new EventSource("/events");
-
-  eventSource.onopen = () => statusDot.classList.add("live");
-  eventSource.onerror = () => statusDot.classList.remove("live");
-
-  eventSource.onmessage = (event) => {
-    const hit = JSON.parse(event.data);
-    hitCount += 1;
-    uniqueIps.add(hit.ip);
-    if (hit.country) uniqueCountries.add(hit.country);
-    updateStats();
-    pingMap(hit);
-    addFeedItem(hit);
-  };
+  const source = new EventSource("events");
+  source.onopen = () => setStatus("Live", "live");
+  source.onerror = () => setStatus("Reconnecting", "down");
+  source.onmessage = (event) => handleHit(JSON.parse(event.data));
+  source.addEventListener("history", (event) => {
+    for (const hit of JSON.parse(event.data)) addFeedItem(hit, Date.now());
+  });
 }
 
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && eventSource?.readyState !== EventSource.OPEN) {
-    connect();
-  }
-});
+drawMap();
+renderStats();
+setInterval(() => {
+  renderStats();
+  refreshFeedTimes();
+}, 1000);
 
-connect();
-updateStats();
-setInterval(updateStats, 1000);
+if (isDemo) {
+  setStatus("Demo", "demo");
+  $("credit").hidden = true;
+  startDemo(handleHit);
+} else {
+  connect();
+}

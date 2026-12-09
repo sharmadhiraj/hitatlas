@@ -3,32 +3,51 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>HitAtlas</title>
+<title>HitAtlas: live visitor map</title>
+<meta name="description" content="Watch your website visitors appear on a world map in real time.">
+<meta name="theme-color" content="#0b0f14">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-<div id="map">
-  <svg id="map-svg"></svg>
-</div>
+<main id="map">
+  <svg id="map-svg" role="img" aria-label="World map showing live visitor locations"></svg>
+  <p id="map-error" hidden>Could not load the map. Check your connection and reload.</p>
+</main>
 
-<div class="hud header">
-  <div class="header-top">
-    <span class="status-dot" id="status-dot"></span>
+<section class="card header" aria-label="Summary">
+  <div class="title-row">
     <h1>HitAtlas</h1>
+    <span class="status" id="status" role="status">Connecting</span>
   </div>
-  <div class="stats" id="stats-summary">0 hits &middot; 0 users &middot; 0 countries</div>
-  <div class="stats" id="stats-time">Live for 0s</div>
-</div>
+  <dl class="tiles">
+    <div><dt>Hits</dt><dd id="stat-hits">0</dd></div>
+    <div><dt>Visitors</dt><dd id="stat-visitors">0</dd></div>
+    <div><dt>Countries</dt><dd id="stat-countries">0</dd></div>
+  </dl>
+  <div class="uptime" id="uptime">Live for 0s</div>
+</section>
 
-<div class="feed">
-  <h2>Live feed</h2>
-  <div id="feed-list"></div>
-</div>
+<aside class="feed" aria-label="Activity">
+  <section id="top-section" hidden>
+    <h2>Top countries</h2>
+    <ol id="top-list"></ol>
+  </section>
+  <section class="feed-section">
+    <h2>Live feed</h2>
+    <p class="empty" id="feed-empty">Waiting for the first visitor...</p>
+    <ul id="feed-list"></ul>
+  </section>
+  <footer>
+    <a href="https://github.com/sharmadhiraj/hitatlas" target="_blank" rel="noopener">GitHub</a>
+    <span id="credit">· IP data by <a href="https://db-ip.com" target="_blank" rel="noopener">DB-IP</a></span>
+  </footer>
+</aside>
 
-<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
-<script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<script src="demo.js"></script>
 <script src="app.js"></script>
 
 </body>
