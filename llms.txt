@@ -4,18 +4,18 @@
 
 ## Run
 
-- `pip install -r requirements.txt && python3 main.py`, then open http://127.0.0.1:8765/
+- `pip install -r requirements.txt && python3 -m hitatlas`, then open http://127.0.0.1:8765/
 - Log files are auto-detected, or pass them as arguments (globs allowed). The free DB-IP Lite city database downloads itself on first run; `--geoip` accepts any .mmdb (for example MaxMind GeoLite2-City).
-- Preview without logs: open `/?demo`. The GitHub Pages demo is `frontend/` in demo mode.
+- Preview without logs: open `/?demo`. The GitHub Pages demo is `hitatlas/frontend/` in demo mode.
 - Flags: `--host`, `--port`, `--geoip`, `--regex`, `--show-ip`. Visitor IPs are not sent to the browser unless `--show-ip` is set.
 
 ## Code
 
-- [main.py](main.py): CLI, dedupes IPs, geolocates and broadcasts hits
-- [tailer.py](tailer.py): follows log files, extracts public IPs (common log format, Caddy JSON, custom regex)
-- [geo.py](geo.py): .mmdb lookup and database download
-- [sse.py](sse.py): static file server and the `/events` stream (also `/health`)
-- [frontend/](frontend): plain JS with d3 for the map, `demo.js` generates fake visitors
+- [hitatlas/cli.py](hitatlas/cli.py): CLI, dedupes IPs, geolocates and broadcasts hits
+- [hitatlas/tailer.py](hitatlas/tailer.py): follows log files, extracts public IPs (common log format, Caddy JSON, custom regex)
+- [hitatlas/geo.py](hitatlas/geo.py): .mmdb lookup and database download
+- [hitatlas/sse.py](hitatlas/sse.py): static file server and the `/events` stream (also `/health`)
+- [hitatlas/frontend/](hitatlas/frontend): plain JS with d3 for the map, `demo.js` generates fake visitors
 - [tests/test_hitatlas.py](tests/test_hitatlas.py): `python3 tests/test_hitatlas.py`
 
 ## Event format

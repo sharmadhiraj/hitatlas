@@ -12,9 +12,9 @@ import time
 
 import maxminddb
 
-from geo import find_or_download_db, geolocate
-from sse import Handler, broadcast
-from tailer import DEFAULT_LOGS, DEFAULT_PATTERN, LogWatcher
+from hitatlas.geo import find_or_download_db, geolocate
+from hitatlas.sse import Handler, broadcast
+from hitatlas.tailer import DEFAULT_LOGS, DEFAULT_PATTERN, LogWatcher
 
 FRONTEND_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "frontend")
 DEDUPE_SECONDS = 10
@@ -25,7 +25,7 @@ logger = logging.getLogger("hitatlas")
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Live world map of your web server's visitors.")
+    parser = argparse.ArgumentParser(prog="hitatlas", description="Live world map of your web server's visitors.")
     parser.add_argument("logs", nargs="*", help="access log files or globs (default: common nginx/apache/caddy locations)")
     parser.add_argument("--host", default="127.0.0.1", help="address to listen on (default: 127.0.0.1)")
     parser.add_argument("--port", type=int, default=8765, help="port to listen on (default: 8765)")
@@ -80,6 +80,3 @@ def main() -> None:
     except KeyboardInterrupt:
         logger.info("stopping")
 
-
-if __name__ == "__main__":
-    main()

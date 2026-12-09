@@ -4,7 +4,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from tailer import extract_ip, is_public_ip
+from hitatlas.tailer import extract_ip, is_public_ip
 
 
 class ExtractIpTest(unittest.TestCase):

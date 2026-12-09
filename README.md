@@ -13,15 +13,15 @@ Needs Python 3.10+.
 git clone https://github.com/sharmadhiraj/hitatlas.git
 cd hitatlas
 pip install -r requirements.txt
-python3 main.py
+python3 -m hitatlas
 ```
 
 Open http://127.0.0.1:8765/. That is the whole setup:
 
-- **Logs are found automatically** in the usual nginx, Apache and Caddy locations. Or pass them: `python3 main.py
+- **Logs are found automatically** in the usual nginx, Apache and Caddy locations. Or pass them: `python3 -m hitatlas
   /var/log/nginx/access.log "/home/*/logs/nginx/access.log"` (globs are re-scanned, so new sites are picked up).
 - **The IP location database is downloaded for you** on first run (free [DB-IP Lite](https://db-ip.com/db/lite.php),
-  no account or key). Prefer MaxMind? Put `GeoLite2-City.mmdb` next to `main.py`, or pass `--geoip path/to/file.mmdb`.
+  no account or key). Prefer MaxMind? Put `GeoLite2-City.mmdb` in the folder you run it from, or pass `--geoip path/to/file.mmdb`.
 - **No logs handy?** Open http://127.0.0.1:8765/?demo to preview with fake visitors.
 
 Reading logs in `/var/log` usually needs `sudo` or membership of the `adm` group.
@@ -51,7 +51,7 @@ After=network.target
 
 [Service]
 WorkingDirectory=/path/to/hitatlas
-ExecStart=/usr/bin/python3 /path/to/hitatlas/main.py
+ExecStart=/usr/bin/python3 -m hitatlas
 Restart=always
 RestartSec=3
 
@@ -80,15 +80,16 @@ location / {
 
 ## How it works
 
-| File          | Role                                                  |
-|---------------|-------------------------------------------------------|
-| `main.py`     | CLI, wires tailing, lookup and streaming together     |
-| `tailer.py`   | Follows log files and extracts public visitor IPs     |
-| `geo.py`      | IP to city lookup and the database download           |
-| `sse.py`      | Static file server plus the `/events` live stream     |
-| `frontend/`   | Map, stats and feed (plain JS, no build step)         |
+| Path                  | Role                                              |
+|-----------------------|---------------------------------------------------|
+| `hitatlas/cli.py`     | CLI, wires tailing, lookup and streaming together |
+| `hitatlas/tailer.py`  | Follows log files and extracts public visitor IPs |
+| `hitatlas/geo.py`     | IP to city lookup and the database download       |
+| `hitatlas/sse.py`     | Static file server plus the `/events` live stream |
+| `hitatlas/frontend/`  | Map, stats and feed (plain JS, no build step)     |
+| `tests/`              | Unit tests                                        |
 
-The live demo is just `frontend/` published by a GitHub Actions workflow to GitHub Pages. It switches to fake visitors
+The live demo is just `hitatlas/frontend/` published by a GitHub Actions workflow to GitHub Pages. It switches to fake visitors
 when there is no backend (any `github.io` host, `file://`, or `?demo`).
 
 ## Development
