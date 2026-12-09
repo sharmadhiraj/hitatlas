@@ -1,2 +1,1 @@
-tomli; python_version < "3.11"
-geoip2
+maxminddb>=2.0

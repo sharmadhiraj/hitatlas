@@ -1,48 +1,73 @@
+import collections
 import http.server
+import json
 import logging
 import queue
 import threading
 
 logger = logging.getLogger(__name__)
 
-subscribers: list["queue.Queue[str]"] = []
-subscribers_lock = threading.Lock()
+KEEPALIVE_SECONDS = 15
+HISTORY_SIZE = 20
+
+_subscribers: list["queue.Queue[str]"] = []
+_history: collections.deque[str] = collections.deque(maxlen=HISTORY_SIZE)
+_lock = threading.Lock()
 
 
-def broadcast(payload: str) -> None:
-    with subscribers_lock:
-        for subscriber in subscribers:
-            subscriber.put(payload)
+def broadcast(hit: dict[str, object]) -> None:
+    payload = json.dumps(hit)
+    with _lock:
+        _history.append(payload)
+        for subscriber in _subscribers:
+            try:
+                subscriber.put_nowait(payload)
+            except queue.Full:
+                pass
 
 
-class SSEHandler(http.server.SimpleHTTPRequestHandler):
+class Handler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self) -> None:
-        if self.path != "/events":
+        if self.path == "/events":
+            self._stream_events()
+        elif self.path == "/health":
+            self._send_text("ok")
+        else:
             super().do_GET()
-            return
 
+    def _send_text(self, text: str) -> None:
+        body = text.encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _stream_events(self) -> None:
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Cache-Control", "no-cache")
-        self.send_header("Connection", "keep-alive")
+        self.send_header("X-Accel-Buffering", "no")
         self.end_headers()
 
-        client_queue: "queue.Queue[str]" = queue.Queue()
-        with subscribers_lock:
-            subscribers.append(client_queue)
-        logger.info("SSE client connected (%d total)", len(subscribers))
-
+        mailbox: "queue.Queue[str]" = queue.Queue(maxsize=100)
+        with _lock:
+            history = list(_history)
+            _subscribers.append(mailbox)
         try:
+            self.wfile.write(f"event: history\ndata: {json.dumps([json.loads(h) for h in history])}\n\n".encode())
+            self.wfile.flush()
             while True:
-                payload = client_queue.get()
-                self.wfile.write(f"data: {payload}\n\n".encode())
+                try:
+                    self.wfile.write(f"data: {mailbox.get(timeout=KEEPALIVE_SECONDS)}\n\n".encode())
+                except queue.Empty:
+                    self.wfile.write(b": keepalive\n\n")
                 self.wfile.flush()
-        except (BrokenPipeError, ConnectionResetError):
+        except OSError:
             pass
         finally:
-            with subscribers_lock:
-                subscribers.remove(client_queue)
-            logger.info("SSE client disconnected (%d total)", len(subscribers))
+            with _lock:
+                _subscribers.remove(mailbox)
 
     def log_message(self, format: str, *args: object) -> None:
         pass
