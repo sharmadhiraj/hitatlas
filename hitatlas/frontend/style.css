@@ -366,7 +366,7 @@ footer a:hover {
   }
 }
 
-@media (width <= 480px), (height <= 640px) {
+@media (width <= 480px), (width <= 900px) and (height <= 640px) {
   .top {
     display: none;
   }
