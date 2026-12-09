@@ -27,6 +27,8 @@ const DEMO_CITIES = [
   ["Auckland", "NZ", -36.85, 174.76, 1],
 ];
 
+const DEMO_HISTORY_SIZE = 12;
+
 function startDemo(onHit) {
   const total = DEMO_CITIES.reduce((sum, city) => sum + city[4], 0);
   const pickCity = () => {
@@ -36,15 +38,28 @@ function startDemo(onHit) {
   const visitorPool = Array.from({ length: 40 }, (_, i) => `demo${i}`);
   const jitter = (spread) => (Math.random() - 0.5) * spread;
 
-  const next = () => {
+  const makeHit = () => {
     const [city, country, lat, lng] = pickCity();
-    onHit({
+    return {
       id: visitorPool[Math.floor(Math.random() * visitorPool.length)],
       city,
       country,
       lat: lat + jitter(1),
       lng: lng + jitter(1),
-    });
+    };
+  };
+
+  let age = 0;
+  const past = Array.from({ length: DEMO_HISTORY_SIZE }, () => {
+    age += 5000 + Math.random() * 40000;
+    return { ...makeHit(), age };
+  });
+  for (const hit of past.reverse()) {
+    onHit(hit, { replay: true, at: Date.now() - hit.age });
+  }
+
+  const next = () => {
+    onHit(makeHit());
     setTimeout(next, 400 + Math.random() * 1800);
   };
   next();
