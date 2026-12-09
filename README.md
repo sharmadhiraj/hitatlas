@@ -3,6 +3,8 @@
 Watch your website's visitors appear on a live world map. It tails your web server's access logs, finds each visitor's
 city, and streams it to a browser. No external APIs, no database, no tracking scripts.
 
+![HitAtlas live visitor map](docs/demo.gif)
+
 **[Live demo](https://sharmadhiraj.github.io/hitatlas/)** (fake visitors, runs entirely in your browser)
 
 ## Quick start
