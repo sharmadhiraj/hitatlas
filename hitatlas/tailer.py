@@ -1,3 +1,4 @@
+import fnmatch
 import glob
 import ipaddress
 import json
@@ -18,6 +19,8 @@ DEFAULT_LOGS = (
     "/home/*/logs/nginx/access.log",
 )
 DEFAULT_PATTERN = re.compile(r"^(?P<ip>[0-9a-fA-F:.]+) ")
+REQUEST_PATTERN = re.compile(r'"[A-Z]+ (?P<target>[^\s"]+)')
+ORIGIN_PATTERN = re.compile(r"^https?://[^/?]+", re.IGNORECASE)
 RESCAN_SECONDS = 30
 POLL_SECONDS = 0.5
 
@@ -31,6 +34,27 @@ def extract_ip(line: str, pattern: re.Pattern[str] = DEFAULT_PATTERN) -> str | N
         return request.get("client_ip") or request.get("remote_ip")
     match = pattern.match(line)
     return match.group("ip") if match else None
+
+
+def extract_path(line: str) -> str | None:
+    if line.startswith("{"):
+        try:
+            target = json.loads(line).get("request", {}).get("uri")
+        except (json.JSONDecodeError, AttributeError):
+            return None
+    else:
+        match = REQUEST_PATTERN.search(line)
+        target = match.group("target") if match else None
+    if not target:
+        return None
+    return ORIGIN_PATTERN.sub("", target).split("?", 1)[0] or "/"
+
+
+def is_ignored(line: str, ignored_paths: list[str]) -> bool:
+    if not ignored_paths:
+        return False
+    path = extract_path(line)
+    return path is not None and any(fnmatch.fnmatchcase(path, ignored) for ignored in ignored_paths)
 
 
 def is_public_ip(ip: str) -> bool:
@@ -66,9 +90,15 @@ def follow(path: str):
 class LogWatcher:
     """Tails every log matching the given paths or globs and queues visitor IPs."""
 
-    def __init__(self, patterns: list[str], pattern: re.Pattern[str] = DEFAULT_PATTERN):
+    def __init__(
+        self,
+        patterns: list[str],
+        pattern: re.Pattern[str] = DEFAULT_PATTERN,
+        ignored_paths: list[str] | None = None,
+    ):
         self.patterns = patterns
         self.pattern = pattern
+        self.ignored_paths = ignored_paths or []
         self.ips: "queue.Queue[str]" = queue.Queue()
         self._tailed: set[str] = set()
 
@@ -92,5 +122,5 @@ class LogWatcher:
     def _tail(self, path: str) -> None:
         for line in follow(path):
             ip = extract_ip(line, self.pattern)
-            if ip and is_public_ip(ip):
+            if ip and is_public_ip(ip) and not is_ignored(line, self.ignored_paths):
                 self.ips.put(ip)

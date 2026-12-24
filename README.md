@@ -43,11 +43,25 @@ Reading logs in `/var/log` usually needs `sudo` or membership of the `adm` group
 | `--port`         | `8765`        | Port to listen on                                               |
 | `--geoip`        | auto-download | Path to a `.mmdb` city database                                 |
 | `--regex`        | built-in      | Custom line pattern with a named group `(?P<ip>...)`            |
+| `--ignore-path`  | none          | Hide hits on a URL path, repeatable ([details](#hide-endpoints)) |
 | `--show-ip`      | off           | Show full visitor IPs in the browser (hidden by default)        |
 
 Nginx and Apache logs (common/combined) and Caddy JSON logs work out of the box. Visitor IPs are never sent to the
 browser or written to any log unless you pass `--show-ip`. The browser only receives an anonymous per-run visitor id,
 the city and the country.
+
+## Hide endpoints
+
+Health checks, uptime monitors and webhooks can flood the map with hits that are not visitors. Hide them by path:
+
+```
+python3 -m hitatlas --ignore-path /health --ignore-path "/api/internal/*"
+```
+
+- The whole path must match, so `/health` does not hide `/health/db`. `*` matches anything, including slashes.
+- Query strings are ignored, matching is case-sensitive, and a path applies to every site being followed.
+- Hidden hits are left out of the map, the stats and the feed. Your log files are not touched.
+- With `--regex`, this works as long as the line still contains the quoted request (`"GET /path HTTP/1.1"`).
 
 ## Run as a service
 
@@ -91,7 +105,7 @@ location / {
 | Path                  | Role                                              |
 |-----------------------|---------------------------------------------------|
 | `hitatlas/cli.py`     | CLI, wires tailing, lookup and streaming together |
-| `hitatlas/tailer.py`  | Follows log files and extracts public visitor IPs |
+| `hitatlas/tailer.py`  | Follows log files and extracts public visitor IPs, skips ignored paths |
 | `hitatlas/geo.py`     | IP to city lookup and the database download       |
 | `hitatlas/sse.py`     | Static file server plus the `/events` live stream |
 | `hitatlas/frontend/`  | Map, stats and feed (plain JS, no build step)     |
